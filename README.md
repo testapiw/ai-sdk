@@ -17,7 +17,7 @@ with benchmarks.
 | [ai-sdk-logx](https://github.com/testapiw/ai-sdk-logx) | `logx` | `slog` JSON handler with 0 allocations; async UDP/unixgram shipping that never blocks; synchronous file for errors; request id from context; Loki via Vector |
 | [ai-sdk-metrics](https://github.com/testapiw/ai-sdk-metrics) | `metrics` | lock-free counters, gauges, histograms with labels; Prometheus/VictoriaMetrics pull, Influx push over UDP; standard HTTP/outbound/queue/job observers; **ready Grafana dashboard** |
 | [ai-sdk-notify](https://github.com/testapiw/ai-sdk-notify) | `notify` | alerts and mail: SMTP, Telegram, webhooks; routing by severity, dedup, retries, async queue; alerts straight from error logs |
-| [ai-sdk-queue](https://github.com/testapiw/ai-sdk-queue) | `queue` | work queue against a bottleneck: buffers bursts (webhooks, mass mailings, heavy jobs), drains with workers at the pace the slow step allows; retries with backoff, dead letters, idempotency, typed JSON; in-memory driver |
+| [ai-sdk-queue](https://github.com/testapiw/ai-sdk-queue) | `queue` | universal queue for any flow of data — orders, statuses, notifications, mailings, comments, payment webhooks: hand work over and carry on, nobody waits; workers, retries with backoff, dead letters, idempotency, typed JSON; in-memory driver |
 | [ai-sdk-queue-nats](https://github.com/testapiw/ai-sdk-queue-nats) | `queue` | NATS JetStream driver for ai-sdk-queue: durable publish with dedup, durable pull consumers, redelivery delays |
 | [ai-sdk-scheduler](https://github.com/testapiw/ai-sdk-scheduler) | `scheduler` | cron and `@every` jobs: time zones and DST, jitter, no overlap, one instance per cluster (Locker), run-now, status |
 
@@ -74,7 +74,7 @@ Arrows are wiring done by the application, not imports: no module imports anothe
    `httpx.ObserveFunc`, `queue.Broker`, `scheduler.Locker`); extension by new
    sinks/channels/drivers without edits.
 6. **Libraries do not know each other's purpose; applications compose them.** Each
-   library solves one problem — `queue` absorbs a flow of work against a bottleneck,
+   library solves one problem — `queue` takes any flow of work off the caller,
    `notify` delivers messages, `scheduler` runs static periodic jobs. A module of the
    application wires them: e.g. a scheduled mailing fires → its handler publishes one
    message per recipient to `queue` → a consumer sends each through `notify`.
