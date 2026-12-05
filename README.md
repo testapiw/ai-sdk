@@ -17,7 +17,7 @@ with benchmarks.
 | [ai-sdk-logx](https://github.com/testapiw/ai-sdk-logx) | `logx` | `slog` JSON handler with 0 allocations; async UDP/unixgram shipping that never blocks; synchronous file for errors; request id from context; Loki via Vector |
 | [ai-sdk-metrics](https://github.com/testapiw/ai-sdk-metrics) | `metrics` | lock-free counters, gauges, histograms with labels; Prometheus/VictoriaMetrics pull, Influx push over UDP; standard HTTP/outbound/queue/job observers; **ready Grafana dashboard** |
 | [ai-sdk-notify](https://github.com/testapiw/ai-sdk-notify) | `notify` | alerts and mail: SMTP, Telegram, webhooks; routing by severity, dedup, retries, async queue; alerts straight from error logs |
-| [ai-sdk-queue](https://github.com/testapiw/ai-sdk-queue) | `queue` | broker-independent queue for commands, events and webhooks (payments): at-least-once, retries with backoff, dead letters, idempotency, typed JSON, middleware; in-memory driver |
+| [ai-sdk-queue](https://github.com/testapiw/ai-sdk-queue) | `queue` | work queue against a bottleneck: buffers bursts (webhooks, mass mailings, heavy jobs), drains with workers at the pace the slow step allows; retries with backoff, dead letters, idempotency, typed JSON; in-memory driver |
 | [ai-sdk-queue-nats](https://github.com/testapiw/ai-sdk-queue-nats) | `queue` | NATS JetStream driver for ai-sdk-queue: durable publish with dedup, durable pull consumers, redelivery delays |
 | [ai-sdk-scheduler](https://github.com/testapiw/ai-sdk-scheduler) | `scheduler` | cron and `@every` jobs: time zones and DST, jitter, no overlap, one instance per cluster (Locker), run-now, status |
 
@@ -51,9 +51,9 @@ flowchart LR
     APP --> QU["queue<br/>Publisher / Consumer"]
     QN["queue-nats<br/>JetStream"] -- implements --> QU
     APP --> SC["scheduler<br/>jobs"]
-    SC -- "job publishes command" --> QU
-    QU -- "consumer sends" --> NT
-    HX -- "webhook → Publish" --> QU
+    SC -. "app: job may publish work" .-> QU
+    QU -. "app: consumer sends" .-> NT
+    HX -. "app: webhook → Publish" .-> QU
 ```
 
 Arrows are wiring done by the application, not imports: no module imports another
@@ -73,10 +73,13 @@ Arrows are wiring done by the application, not imports: no module imports anothe
    interfaces (`logx.Sink`, `httpc.Observer`, `notify.Channel`, `notify.Doer`,
    `httpx.ObserveFunc`, `queue.Broker`, `scheduler.Locker`); extension by new
    sinks/channels/drivers without edits.
-6. **CQRS.** Commands and events go through `queue` (write side publishes and returns;
-   consumers update read models, send mail, call providers); `scheduler` produces
-   periodic commands. Telemetry follows the same split: write paths (log, Inc, Notify)
-   are separate from read/export paths (collector, scrape, push, workers).
+6. **Libraries do not know each other's purpose; applications compose them.** Each
+   library solves one problem — `queue` absorbs a flow of work against a bottleneck,
+   `notify` delivers messages, `scheduler` runs static periodic jobs. A module of the
+   application wires them: e.g. a scheduled mailing fires → its handler publishes one
+   message per recipient to `queue` → a consumer sends each through `notify`.
+   CQRS split: write paths hand work over and return; read/export paths (consumers,
+   collectors, scrape, push) run apart.
 7. **Written for AI agents.** Doc comments state contracts (concurrency, ownership,
    costs), READMEs give the process diagram, skills give rules and recipes.
 
