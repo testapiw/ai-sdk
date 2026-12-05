@@ -1,0 +1,8 @@
+# Module directories are separate repositories (clone.sh).
+/http/
+/logx/
+/metrics/
+/notify/
+/queue/
+/queue-nats/
+/scheduler/
